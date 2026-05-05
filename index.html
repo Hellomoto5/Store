@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1a1a1a">
+<title>StoreIQ</title>
+<style>
+:root{
+  --bg:#f7f7f5;--white:#fff;--border:#e4e4dc;--text:#1a1a1a;--muted:#888;--muted2:#bbb;
+  --primary:#1a1a1a;
+  --green-bg:#eaf3de;--green:#3b6d11;--green-b:#c0dd97;
+  --red-bg:#fcebeb;--red:#a32d2d;--red-b:#f7c1c1;
+  --orange-bg:#faeeda;--orange:#854f0b;--orange-b:#fac775;
+  --blue-bg:#e6f1fb;--blue:#185fa5;--blue-b:#b5d4f4;
+  --r:14px;--rs:10px;--shadow:0 2px 14px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,sans-serif}
+body{background:var(--bg);color:var(--text);min-height:100vh;overscroll-behavior:none}
+
+/* ── SETUP ── */
+#setup-screen{position:fixed;inset:0;z-index:900;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.setup-card{background:var(--white);border-radius:20px;padding:28px 22px;width:100%;max-width:420px;box-shadow:var(--shadow)}
+.setup-card h2{font-size:20px;font-weight:800;margin-bottom:4px}
+.setup-card .sub{font-size:13px;color:var(--muted);margin-bottom:22px;line-height:1.6}
+.setup-fg{margin-bottom:14px}
+.setup-fg label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+.setup-fg input{width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:14px;outline:none;background:var(--white)}
+.setup-fg input:focus{border-color:var(--primary)}
+.setup-fg .hint{font-size:11px;color:var(--muted2);margin-top:4px}
+.connect-btn{width:100%;padding:15px;background:var(--primary);color:#fff;border:none;border-radius:var(--rs);font-size:15px;font-weight:700;cursor:pointer;margin-top:6px}
+.connect-btn:active{opacity:.8}
+.setup-err{background:var(--red-bg);color:var(--red);border-radius:var(--rs);padding:10px 14px;font-size:13px;margin-bottom:12px;display:none}
+.saved-row{display:flex;gap:8px;margin-bottom:14px}
+.saved-row button{flex:1;padding:10px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:12px;font-weight:600;cursor:pointer;background:var(--white)}
+
+/* ── LOADING OVERLAY ── */
+#loading{position:fixed;inset:0;z-index:800;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#loading .spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading p{font-size:14px;color:var(--muted);font-weight:500}
+
+/* ── NAV ── */
+.bnav{position:fixed;bottom:0;left:0;right:0;height:60px;background:var(--white);border-top:1px solid var(--border);display:flex;z-index:60;padding-bottom:env(safe-area-inset-bottom,0)}
+.nbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:var(--muted);cursor:pointer;border:none;background:none;padding:6px 2px;position:relative;transition:color .15s}
+.nbtn .ic{font-size:20px;line-height:1}
+.nbtn.active{color:var(--primary);font-weight:600}
+.nbtn .dot{position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;background:#e24b4a;border-radius:50%;display:none}
+.nbtn .dot.show{display:block}
+
+/* ── SCREENS ── */
+.scr{display:none;flex-direction:column;min-height:100vh;padding-bottom:68px}
+.scr.active{display:flex}
+.shdr{background:var(--white);border-bottom:1px solid var(--border);padding:14px 18px 10px;position:sticky;top:0;z-index:40}
+.shdr-row{display:flex;align-items:center;justify-content:space-between}
+.shdr h1{font-size:17px;font-weight:700}
+.shdr p{font-size:11px;color:var(--muted);margin-top:2px}
+.sbody{flex:1;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* ── SYNC PILL ── */
+.sync-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.sync-pill.live{background:var(--green-bg);color:var(--green)}
+.sync-pill.off{background:var(--red-bg);color:var(--red)}
+.sync-pill.wait{background:var(--orange-bg);color:var(--orange)}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.sync-dot.pulse{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── SCANNER ── */
+.cam-wrap{background:#111;border-radius:var(--r);overflow:hidden;width:100%;aspect-ratio:4/3;position:relative;max-height:280px}
+#reader{width:100%;height:100%;position:relative}
+.scan-ui{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.scan-frame{width:65%;aspect-ratio:1;border:2.5px solid rgba(80,210,60,.95);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.scan-ln{position:absolute;height:2px;background:linear-gradient(90deg,transparent,rgba(80,210,60,.95),transparent);animation:sln 1.8s ease-in-out infinite;width:65%;left:17.5%}
+@keyframes sln{0%,100%{top:18%}50%{top:80%}}
+.cam-st{text-align:center;padding:8px 0 2px;font-size:12px;color:var(--muted)}
+.cam-st.ok{color:var(--green)}.cam-st.err{color:var(--red)}
+.manual-row{display:flex;gap:8px;margin-top:10px}
+.manual-row input{flex:1;padding:13px 14px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:15px;outline:none;background:var(--white)}
+.manual-row input:focus{border-color:var(--primary)}
+.cbtn{padding:13px 14px;border-radius:var(--rs);border:1.5px solid var(--border);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cbtn.off{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-b)}
+.cbtn.on{background:var(--red-bg);color:var(--red);border-color:var(--red-b)}
+.perm-box{background:var(--orange-bg);border:1px solid var(--orange-b);border-radius:var(--rs);padding:14px;margin-top:10px;font-size:13px;color:var(--orange)}
+.perm-box p{margin-bottom:10px;line-height:1.5}
+
+/* ── PRODUCT CARD ── */
+.pcard{background:var(--white);border-radius:var(--r);padding:16px;margin-top:12px;box-shadow:var(--shadow)}
+.pcard h2{font-size:16px;font-weight:700;margin-bottom:3px}
+.pcard .meta{font-size:11px;color:var(--muted);margin-bottom:10px}
+.sec-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.chb{border-radius:var(--rs);padding:10px 6px;text-align:center}
+.chb .chlbl{font-size:10px;font-weight:600;margin-bottom:3px}
+.chb .chv{font-size:21px;font-weight:800}
+.chb .chu{font-size:9px;color:var(--muted);margin-top:1px}
+.chb.amazon{background:var(--orange-bg)}.chb.blinkit{background:var(--green-bg)}
+.chb.low .chv{color:var(--red)}
+.aform{border-top:1px solid var(--border);padding-top:12px}
+.aform label{font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.aform select,.aform input[type=number]{width:100%;padding:12px 13px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:15px;background:var(--white);outline:none;margin-bottom:10px}
+.qrow{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.qrow input{flex:1;text-align:center;font-size:24px;font-weight:800;padding:8px;border:1.5px solid var(--border);border-radius:var(--rs);outline:none}
+.qbtn{width:46px;height:46px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--white);font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.abtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── BUTTONS ── */
+.btn{padding:14px 18px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--white);font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center;display:inline-block}
+.btn:active{opacity:.75;transform:scale(.97)}
+.btn.pri{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.suc{background:var(--green-bg);color:var(--green);border-color:var(--green-b)}
+.btn.dan{background:var(--red-bg);color:var(--red);border-color:var(--red-b)}
+.btn.inf{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-b)}
+.btn.ora{background:var(--orange-bg);color:var(--orange);border-color:var(--orange-b)}
+.btn.full{width:100%;display:block;margin-bottom:8px}
+.btn.sm{padding:7px 13px;font-size:12px}
+
+/* ── LISTS ── */
+.srow{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.srow input{flex:1;min-width:100px;padding:11px 13px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:13px;outline:none;background:var(--white)}
+.srow input:focus{border-color:var(--primary)}
+.srow select{padding:11px 10px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:12px;background:var(--white);outline:none}
+.iitem{background:var(--white);border-radius:var(--r);padding:13px 15px;margin-bottom:9px;box-shadow:0 1px 5px rgba(0,0,0,.05)}
+.iitem-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.iname{font-size:14px;font-weight:700}
+.imeta{font-size:10px;color:var(--muted);margin-top:1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{display:inline-flex;align-items:center;gap:3px;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.chip.amazon{background:var(--orange-bg);color:var(--orange)}
+.chip.blinkit{background:var(--green-bg);color:var(--green)}
+.chip.low{background:var(--red-bg)!important;color:var(--red)!important}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.badge.ok{background:var(--green-bg);color:var(--green)}.badge.low{background:var(--red-bg);color:var(--red)}
+.iacts{display:flex;gap:6px;flex-wrap:wrap}
+.empty{text-align:center;padding:36px 16px;color:var(--muted2);font-size:13px}
+.hitem{background:var(--white);border-radius:var(--r);padding:13px 15px;margin-bottom:9px;box-shadow:0 1px 5px rgba(0,0,0,.05)}
+.htop{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.hname{font-size:13px;font-weight:700}
+.hqty{font-size:18px;font-weight:800}
+.hqty.in{color:var(--green)}.hqty.out{color:var(--red)}
+.hmeta{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cpill{display:inline-flex;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;border:1px solid}
+.cpill.amazon,.cpill.rtd_amazon{background:var(--orange-bg);color:var(--orange);border-color:var(--orange-b)}
+.cpill.blinkit,.cpill.rtd_blinkit{background:var(--green-bg);color:var(--green);border-color:var(--green-b)}
+
+/* ── MORE / IMPORT-EXPORT ── */
+.iebox{background:var(--white);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:0 1px 5px rgba(0,0,0,.05)}
+.iebox h3{font-size:14px;font-weight:700;margin-bottom:6px}
+.iebox p{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6}
+.dzone{border:2px dashed var(--border);border-radius:var(--rs);padding:24px 16px;text-align:center;color:var(--muted2);font-size:13px;cursor:pointer;margin-bottom:10px}
+.dzone:hover,.dzone.over{border-color:var(--primary);background:var(--bg)}
+.dzone input{display:none}
+.imp-prev{max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--rs);margin-bottom:10px;font-size:11px}
+.imp-prev table{width:100%;border-collapse:collapse}
+.imp-prev th{padding:6px 8px;text-align:left;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);font-size:10px}
+.imp-prev td{padding:6px 8px;border-bottom:1px solid var(--bg)}
+.ist{font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:8px}
+.ist.ok{background:var(--green-bg);color:var(--green)}.ist.err{background:var(--red-bg);color:var(--red)}
+.fmt-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+.fmt-table th{text-align:left;padding:5px 8px;color:var(--muted);border-bottom:1px solid var(--border);font-size:10px}
+.fmt-table td{padding:5px 8px;border-bottom:1px solid var(--bg)}
+
+/* ── CHANNEL / RTD ── */
+.ch-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.chcard{background:var(--white);border-radius:var(--r);padding:13px;box-shadow:0 1px 5px rgba(0,0,0,.05)}
+.chcard .clbl{font-size:11px;font-weight:600;margin-bottom:3px}
+.chcard .cval{font-size:22px;font-weight:800}
+.chcard .csub{font-size:10px;margin-top:1px}
+.metric-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.metric-box{background:var(--white);border-radius:var(--r);padding:13px;box-shadow:0 1px 5px rgba(0,0,0,.05)}
+.metric-box .m-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+.metric-box .m-val{font-size:22px;font-weight:700}
+.metric-box .m-val.danger{color:var(--red)}
+.sec-divider{font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+
+/* ── MODALS ── */
+.movl{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:flex-end}
+.movl.open{display:flex}
+.msheet{background:var(--white);border-radius:22px 22px 0 0;width:100%;max-height:93vh;overflow-y:auto;padding:16px 18px calc(18px + env(safe-area-inset-bottom,0));animation:sup .22s ease}
+@keyframes sup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.mhandle{width:38px;height:4px;background:#d8d8d4;border-radius:2px;margin:0 auto 14px}
+.msheet h3{font-size:16px;font-weight:700;margin-bottom:14px}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.fg input,.fg select{width:100%;padding:12px 13px;border:1.5px solid var(--border);border-radius:var(--rs);font-size:15px;outline:none;background:var(--white);font-family:inherit}
+.fg input:focus,.fg select:focus{border-color:var(--primary)}
+.fgrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.slbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 8px;padding-top:10px;border-top:1px solid var(--border);display:block}
+.macts{display:flex;gap:10px;margin-top:14px}
+.macts .btn{flex:1}
+.csheet{background:var(--white);border-radius:22px 22px 0 0;width:100%;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0));animation:sup .2s ease;text-align:center}
+.csheet .ci{font-size:38px;margin-bottom:10px}
+.csheet h3{font-size:17px;font-weight:700;margin-bottom:5px}
+.csheet p{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+.cbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── TOAST ── */
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-70px);background:rgba(20,20,20,.93);color:#fff;padding:11px 20px;border-radius:40px;font-size:13px;font-weight:600;z-index:999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none}
+#toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h2>🔥 StoreIQ Setup</h2>
+    <p class="sub">Enter your Firebase project credentials to enable real-time sync across all your devices and team members.</p>
+    <div id="setup-err" class="setup-err"></div>
+    <div class="saved-row">
+      <button onclick="loadSavedCfg()">📂 Load Saved Config</button>
+      <button onclick="window.open('https://console.firebase.google.com','_blank')">🔗 Firebase Console</button>
+    </div>
+    <div class="setup-fg">
+      <label>API Key</label>
+      <input id="fb-key" placeholder="AIzaSy…" autocomplete="off">
+      <div class="hint">Firebase Console → Project Settings → General → Web API Key</div>
+    </div>
+    <div class="setup-fg">
+      <label>Project ID</label>
+      <input id="fb-pid" placeholder="my-store-abc123" autocomplete="off">
+      <div class="hint">Firebase Console → Project Settings → General → Project ID</div>
+    </div>
+    <div class="setup-fg">
+      <label>App ID</label>
+      <input id="fb-aid" placeholder="1:123456789:web:abcdef…" autocomplete="off">
+      <div class="hint">Firebase Console → Project Settings → Your apps → App ID</div>
+    </div>
+    <button class="connect-btn" onclick="connectFirebase()">🚀 Connect & Start</button>
+    <p style="font-size:11px;color:var(--muted2);margin-top:12px;text-align:center">Config is saved locally on this device for future visits</p>
+  </div>
+</div>
+
+<!-- ══ LOADING ══ -->
+<div id="loading" style="display:none">
+  <div class="spinner"></div>
+  <p id="loading-msg">Connecting to Firebase…</p>
+</div>
+
+<!-- ══ SCAN ══ -->
+<div id="s-scan" class="scr">
+  <div class="shdr">
+    <div class="shdr-row">
+      <h1>📷 Scan Barcode</h1>
+      <div id="sync-pill" class="sync-pill wait"><span class="sync-dot pulse"></span><span id="sync-txt">Connecting</span></div>
+    </div>
+    <p id="scan-sub">Ready to scan</p>
+  </div>
+  <div class="sbody">
+    <div class="cam-wrap"><div id="reader"></div><div class="scan-ui"><div class="scan-frame"></div><div class="scan-ln"></div></div></div>
+    <div class="cam-st" id="cam-st">Camera not started</div>
+    <div id="perm-box" class="perm-box" style="display:none">
+      <p id="perm-msg">Camera access required.</p>
+      <button class="btn inf full" onclick="startCam()">🔄 Retry Camera</button>
+    </div>
+    <div class="manual-row">
+      <input type="text" id="bc-in" inputmode="numeric" placeholder="Type barcode manually…" onkeydown="if(event.key==='Enter')manualLookup()">
+      <button class="cbtn off" id="cam-btn" onclick="toggleCam()">📷 Start</button>
+    </div>
+    <div id="scan-res"></div>
+  </div>
+</div>
+
+<!-- ══ INVENTORY ══ -->
+<div id="s-inv" class="scr">
+  <div class="shdr"><h1>📦 Inventory</h1><p id="inv-sub">Loading…</p></div>
+  <div class="sbody">
+    <button class="btn pri full" onclick="openAddModal()">＋ Add New Product</button>
+    <div class="srow">
+      <input type="text" id="inv-q" placeholder="Search name, SKU, barcode…" oninput="renderInv()">
+      <select id="inv-f" onchange="renderInv()"><option value="all">All</option><option value="low">Out of Stock</option></select>
+      <select id="inv-ch" onchange="renderInv()">
+        <option value="all">All Channels</option><option value="amazon">Amazon</option>
+        <option value="blinkit">Blinkit</option><option value="rtd_amazon">RTD Amazon</option>
+        <option value="rtd_blinkit">RTD Blinkit</option>
+      </select>
+    </div>
+    <div id="inv-list"></div>
+  </div>
+</div>
+
+<!-- ══ HISTORY ══ -->
+<div id="s-hist" class="scr">
+  <div class="shdr"><h1>↺ History</h1><p id="hist-sub">All transactions</p></div>
+  <div class="sbody">
+    <div class="srow">
+      <input type="text" id="hist-q" placeholder="Search…" oninput="renderHist()">
+      <select id="hist-t" onchange="renderHist()"><option value="all">All</option><option value="IN">IN</option><option value="OUT">OUT</option></select>
+      <select id="hist-ch" onchange="renderHist()">
+        <option value="all">All Channels</option><option value="amazon">Amazon</option>
+        <option value="blinkit">Blinkit</option><option value="rtd_amazon">RTD Amazon</option>
+        <option value="rtd_blinkit">RTD Blinkit</option>
+      </select>
+    </div>
+    <div id="hist-list"></div>
+  </div>
+</div>
+
+<!-- ══ CHANNELS ══ -->
+<div id="s-ch" class="scr">
+  <div class="shdr"><h1>⊹ Channels</h1><p>Live stock by channel</p></div>
+  <div class="sbody">
+    <div class="metric-row">
+      <div class="metric-box"><div class="m-label">Total SKUs</div><div class="m-val" id="ch-skus">0</div></div>
+      <div class="metric-box"><div class="m-label">Out of Stock</div><div class="m-val danger" id="ch-low">0</div></div>
+    </div>
+    <div class="ch-cards">
+      <div class="chcard" style="background:var(--orange-bg)"><div class="clbl">📦 Amazon</div><div class="cval" id="chs-amazon">0</div><div class="csub" id="chs-amazon-sub"></div></div>
+      <div class="chcard" style="background:var(--green-bg)"><div class="clbl">⚡ Blinkit</div><div class="cval" id="chs-blinkit">0</div><div class="csub" id="chs-blinkit-sub"></div></div>
+    </div>
+    <!-- Channel filter tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="ch-tab active" onclick="setChTab('amazon',this)" style="flex:1;padding:9px;border:1.5px solid var(--orange-b);border-radius:var(--rs);background:var(--orange-bg);color:var(--orange);font-size:12px;font-weight:700;cursor:pointer">📦 Amazon</button>
+      <button class="ch-tab" onclick="setChTab('blinkit',this)" style="flex:1;padding:9px;border:1.5px solid var(--border);border-radius:var(--rs);background:var(--white);color:var(--muted);font-size:12px;font-weight:700;cursor:pointer">⚡ Blinkit</button>
+    </div>
+    <div class="srow"><input type="text" id="ch-q" placeholder="Search products…" oninput="renderChTable()"></div>
+    <div id="ch-prod-list"></div>
+  </div>
+</div>
+
+<!-- ══ RTD ══ -->
+<div id="s-rtd" class="scr">
+  <div class="shdr"><h1>🚀 RTD</h1><p>Ready to Dispatch</p></div>
+  <div class="sbody">
+    <div class="metric-row">
+      <div class="metric-box"><div class="m-label">Total SKUs</div><div class="m-val" id="rtd-skus">0</div></div>
+      <div class="metric-box"><div class="m-label">Out of Stock</div><div class="m-val danger" id="rtd-low">0</div></div>
+    </div>
+    <div class="ch-cards">
+      <div class="chcard" style="background:var(--orange-bg)"><div class="clbl">📦 RTD Amazon</div><div class="cval" id="rtds-amazon">0</div><div class="csub" id="rtds-amazon-sub"></div></div>
+      <div class="chcard" style="background:var(--green-bg)"><div class="clbl">⚡ RTD Blinkit</div><div class="cval" id="rtds-blinkit">0</div><div class="csub" id="rtds-blinkit-sub"></div></div>
+    </div>
+    <!-- RTD filter tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="rtd-tab active" onclick="setRtdTab('rtd_amazon',this)" style="flex:1;padding:9px;border:1.5px solid var(--orange-b);border-radius:var(--rs);background:var(--orange-bg);color:var(--orange);font-size:12px;font-weight:700;cursor:pointer">📦 RTD Amazon</button>
+      <button class="rtd-tab" onclick="setRtdTab('rtd_blinkit',this)" style="flex:1;padding:9px;border:1.5px solid var(--border);border-radius:var(--rs);background:var(--white);color:var(--muted);font-size:12px;font-weight:700;cursor:pointer">⚡ RTD Blinkit</button>
+    </div>
+    <div class="srow"><input type="text" id="rtd-q" placeholder="Search products…" oninput="renderRTDTable()"></div>
+    <div id="rtd-list"></div>
+  </div>
+</div>
+
+<!-- ══ MORE ══ -->
+<div id="s-ie" class="scr">
+  <div class="shdr"><h1>⇅ More</h1><p>Import, Export & Settings</p></div>
+  <div class="sbody">
+    <div class="iebox">
+      <h3>🔥 Firebase Status</h3>
+      <div id="fb-status-info" style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6"></div>
+      <button class="btn ora full" onclick="document.getElementById('setup-screen').style.display='flex'">⚙️ Change Firebase Config</button>
+    </div>
+    <div class="iebox">
+      <h3>Export Data</h3>
+      <p>Download current inventory and transaction history as CSV files.</p>
+      <button class="btn pri full" onclick="exportCSV()">⬇ Download Inventory CSV</button>
+      <button class="btn inf full" onclick="exportHistory()">⬇ Download History CSV</button>
+    </div>
+    <div class="iebox">
+      <h3>Import Products</h3>
+      <p>Upload CSV to bulk-add or update products. Required: <strong>name, barcode, sku</strong>.</p>
+      <div class="dzone" id="dzone" onclick="document.getElementById('csv-file').click()" ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+        <input type="file" id="csv-file" accept=".csv" onchange="handleCSV(this.files[0])">
+        📂 Drop CSV here or tap to browse
+      </div>
+      <div id="imp-st" style="display:none"></div>
+      <div id="imp-prev" style="display:none">
+        <div class="imp-prev" id="imp-table"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn suc" style="flex:1" onclick="commitImport()">✓ Import <span id="imp-cnt">0</span> rows</button>
+          <button class="btn" onclick="clearImport()">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="iebox">
+      <h3>CSV Format</h3>
+      <button class="btn sm ora" onclick="dlTemplate()">⬇ Download Template</button>
+      <table class="fmt-table">
+        <thead><tr><th>Column</th><th>Required</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>name</td><td>✅</td><td>Tata Salt 1kg</td></tr>
+          <tr><td>barcode</td><td>✅</td><td>8901234567890</td></tr>
+          <tr><td>sku</td><td>✅</td><td>TS-1KG</td></tr>
+          <tr><td>amazon_stock</td><td>—</td><td>20</td></tr>
+          <tr><td>blinkit_stock</td><td>—</td><td>15</td></tr>
+          <tr><td>rtd_amazon</td><td>—</td><td>10</td></tr>
+          <tr><td>rtd_blinkit</td><td>—</td><td>8</td></tr>
+          <tr><td>unit</td><td>—</td><td>pcs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="iebox">
+      <h3>Download App</h3>
+      <p>Save this app as a standalone HTML file for use without internet (data still syncs when online).</p>
+      <button class="btn full" onclick="downloadApp()">⬇️ Download StoreIQ.html</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM NAV ══ -->
+<nav class="bnav">
+  <button class="nbtn active" onclick="goTo('scan',this)"><span class="ic">⊡</span>Scan</button>
+  <button class="nbtn" onclick="goTo('inv',this)"><span class="ic">☰</span>Inventory</button>
+  <button class="nbtn" onclick="goTo('hist',this)"><span class="ic">↺</span>History<span class="dot" id="hist-dot"></span></button>
+  <button class="nbtn" onclick="goTo('ch',this)"><span class="ic">⊹</span>Channels</button>
+  <button class="nbtn" onclick="goTo('rtd',this)"><span class="ic">🚀</span>RTD</button>
+  <button class="nbtn" onclick="goTo('ie',this)"><span class="ic">⇅</span>More</button>
+</nav>
+
+<!-- ══ ADD/EDIT MODAL ══ -->
+<div class="movl" id="add-modal">
+  <div class="msheet">
+    <div class="mhandle"></div>
+    <h3 id="am-title">Add New Product</h3>
+    <div class="fg"><label>Product Name *</label><input id="f-name" placeholder="e.g. Tata Salt 1kg"></div>
+    <div class="fgrow">
+      <div class="fg"><label>Barcode *</label><input id="f-bc" inputmode="numeric" placeholder="8901234567890"></div>
+      <div class="fg"><label>SKU *</label><input id="f-sku" placeholder="TS-1KG"></div>
+    </div>
+    <div class="fg"><label>Unit</label><input id="f-unit" placeholder="pcs / kg / box"></div>
+    <span class="slbl">Channel Stock</span>
+    <div class="fgrow">
+      <div class="fg"><label>📦 Amazon</label><input id="f-am" type="number" value="0" min="0"></div>
+      <div class="fg"><label>⚡ Blinkit</label><input id="f-bl" type="number" value="0" min="0"></div>
+    </div>
+    <span class="slbl">RTD Stock</span>
+    <div class="fgrow">
+      <div class="fg"><label>📦 RTD Amazon</label><input id="f-ram" type="number" value="0" min="0"></div>
+      <div class="fg"><label>⚡ RTD Blinkit</label><input id="f-rbl" type="number" value="0" min="0"></div>
+    </div>
+    <div class="macts">
+      <button class="btn" onclick="closeModal('add-modal')">Cancel</button>
+      <button class="btn pri" id="am-save" onclick="saveProduct()">Add Product</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONFIRM MODAL ══ -->
+<div class="movl" id="conf-modal">
+  <div class="csheet">
+    <div class="ci" id="conf-icon">⚠️</div>
+    <h3 id="conf-title">Are you sure?</h3>
+    <p id="conf-msg"></p>
+    <div class="cbtns">
+      <button class="btn" onclick="confResolve(false)">No</button>
+      <button class="btn dan" id="conf-yes" onclick="confResolve(true)">Yes</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Firebase compat SDK (works in any browser, no build step) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+var prods = [], txns = [], nid = 1;
+var impRows = [], editId = null, confCb = null;
+var camRunning = false, h5 = null, stream = null;
+var barcodeDetector = null, zxingReader = null;
+var lastCode = '', lastCodeT = 0;
+var db = null, unsubs = [];
+
+var SEED = [
+  {name:"Tata Salt 1kg",    barcode:"8901234567890",sku:"TS-1KG", amazon:30,blinkit:20,rtd_amazon:15,rtd_blinkit:10,unit:"pcs"},
+  {name:"Amul Milk 1L",     barcode:"8902519005005",sku:"AM-1L",  amazon:8, blinkit:14,rtd_amazon:5, rtd_blinkit:8, unit:"pcs"},
+  {name:"Parle-G Biscuits", barcode:"8901719110014",sku:"PG-BIS", amazon:22,blinkit:5, rtd_amazon:10,rtd_blinkit:0, unit:"pcs"},
+  {name:"Maggi Noodles 70g",barcode:"8901058006082",sku:"MG-70G", amazon:80,blinkit:60,rtd_amazon:40,rtd_blinkit:30,unit:"pcs"},
+  {name:"Dettol Soap 75g",  barcode:"8901396010138",sku:"DT-S75", amazon:40,blinkit:30,rtd_amazon:20,rtd_blinkit:18,unit:"pcs"},
+];
+
+// ═══════════════════════════════════════════════════════
+// FIREBASE SETUP
+// ═══════════════════════════════════════════════════════
+function loadSavedCfg() {
+  try {
+    var c = JSON.parse(localStorage.getItem('siq_fb') || 'null');
+    if (c) {
+      document.getElementById('fb-key').value = c.k || '';
+      document.getElementById('fb-pid').value = c.p || '';
+      document.getElementById('fb-aid').value = c.a || '';
+      toast('✓ Config loaded');
+    } else { toast('No saved config found'); }
+  } catch(e) { toast('No saved config found'); }
+}
+
+async function connectFirebase() {
+  var key = document.getElementById('fb-key').value.trim();
+  var pid = document.getElementById('fb-pid').value.trim();
+  var aid = document.getElementById('fb-aid').value.trim();
+  var errEl = document.getElementById('setup-err');
+  errEl.style.display = 'none';
+
+  if (!key || !pid || !aid) {
+    errEl.textContent = 'Please fill in all three fields.';
+    errEl.style.display = 'block'; return;
+  }
+
+  showLoading('Connecting to Firebase…');
+
+  try {
+    // Clean up any existing Firebase app
+    if (firebase.apps.length) {
+      await Promise.all(firebase.apps.map(function(a) { return a.delete(); }));
+    }
+    firebase.initializeApp({
+      apiKey: key, projectId: pid, appId: aid,
+      authDomain: pid + '.firebaseapp.com',
+      storageBucket: pid + '.appspot.com'
+    });
+    db = firebase.firestore();
+
+    // Enable offline persistence (survives network drops)
+    await db.enablePersistence({ synchronizeTabs: true }).catch(function(e) {
+      if (e.code !== 'failed-precondition' && e.code !== 'unimplemented') throw e;
+    });
+
+    // Test read
+    setLoading('Testing connection…');
+    await db.collection('products').limit(1).get();
+
+    // Save config
+    try { localStorage.setItem('siq_fb', JSON.stringify({k:key,p:pid,a:aid})); } catch(e) {}
+
+    document.getElementById('setup-screen').style.display = 'none';
+    hideLoading();
+    startListeners();
+    document.getElementById('fb-status-info').textContent =
+      'Connected to project: ' + pid + '. Real-time sync active.';
+
+  } catch(e) {
+    hideLoading();
+    errEl.textContent = 'Connection failed: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+// Auto-connect on load if config is saved
+(function autoConnect() {
+  try {
+    var c = JSON.parse(localStorage.getItem('siq_fb') || 'null');
+    if (c && c.k && c.p && c.a) {
+      document.getElementById('fb-key').value = c.k;
+      document.getElementById('fb-pid').value = c.p;
+      document.getElementById('fb-aid').value = c.a;
+      // Small delay so DOM is ready
+      setTimeout(connectFirebase, 200);
+    }
+  } catch(e) {}
+})();
+
+// ═══════════════════════════════════════════════════════
+// REAL-TIME LISTENERS (onSnapshot)
+// ═══════════════════════════════════════════════════════
+function startListeners() {
+  // Tear down any existing listeners
+  unsubs.forEach(function(u) { try { u(); } catch(e) {} });
+  unsubs = [];
+
+  setSyncUI('wait', 'Syncing…');
+
+  // ── Products listener ──────────────────────────────
+  var u1 = db.collection('products')
+    .orderBy('name')
+    .onSnapshot(function(snap) {
+      prods = [];
+      snap.forEach(function(doc) {
+        prods.push(Object.assign({}, doc.data(), { _id: doc.id }));
+      });
+      // Seed on first use
+      if (prods.length === 0) { seedFirestore(); return; }
+      nid = prods.reduce(function(a, p) { return Math.max(a, p.seq || 0); }, 0) + 1;
+      setSyncUI('live', 'Live');
+      renderInv(); updDot();
+    }, function(err) {
+      setSyncUI('off', 'Offline');
+      toast('⚠ Sync error: ' + err.message);
+    });
+
+  // ── Transactions listener ──────────────────────────
+  var u2 = db.collection('transactions')
+    .orderBy('rawTime', 'desc')
+    .limit(300)
+    .onSnapshot(function(snap) {
+      txns = [];
+      snap.forEach(function(doc) {
+        var d = doc.data();
+        txns.push(Object.assign({}, d, {
+          _id: doc.id,
+          rawTime: d.rawTime && d.rawTime.toDate ? d.rawTime.toDate() : new Date(d.rawTime || 0)
+        }));
+      });
+      renderHist(); updDot();
+    }, function() {});
+
+  unsubs = [u1, u2];
+}
+
+function seedFirestore() {
+  setLoading('Setting up inventory…');
+  var batch = db.batch();
+  SEED.forEach(function(p, i) {
+    var ref = db.collection('products').doc();
+    batch.set(ref, Object.assign({}, p, { seq: i + 1, createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
+  });
+  batch.commit().then(function() { hideLoading(); }).catch(function(e) { hideLoading(); toast('Seed error: ' + e.message); });
+}
+
+// ═══════════════════════════════════════════════════════
+// SYNC UI
+// ═══════════════════════════════════════════════════════
+function setSyncUI(state, label) {
+  var el = document.getElementById('sync-pill');
+  var dot = el.querySelector('.sync-dot');
+  var txt = document.getElementById('sync-txt');
+  el.className = 'sync-pill ' + state;
+  dot.className = 'sync-dot' + (state === 'wait' ? ' pulse' : '');
+  txt.textContent = label;
+}
+
+function showLoading(msg) {
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('loading-msg').textContent = msg || 'Loading…';
+}
+function setLoading(msg) { document.getElementById('loading-msg').textContent = msg; }
+function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+// ═══════════════════════════════════════════════════════
+// CAMERA / BARCODE DECODER
+// ═══════════════════════════════════════════════════════
+async function loadLib() {
+  if ('BarcodeDetector' in window) {
+    try {
+      barcodeDetector = new BarcodeDetector({ formats: ['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code','itf','codabar'] });
+      return true;
+    } catch(e) { barcodeDetector = null; }
+  }
+  return new Promise(function(res) {
+    if (window.ZXing) { zxingReader = new ZXing.MultiFormatReader(); res(true); return; }
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js';
+    s.onload = function() { try { zxingReader = new ZXing.MultiFormatReader(); res(true); } catch(e) { res(false); } };
+    s.onerror = function() { res(false); };
+    document.head.appendChild(s);
+  });
+}
+
+function setCamSt(m,c) { var e=document.getElementById('cam-st'); e.textContent=m; e.className='cam-st '+(c||''); }
+function showPerm(m) { document.getElementById('perm-msg').textContent=m; document.getElementById('perm-box').style.display='block'; }
+function hidePerm() { document.getElementById('perm-box').style.display='none'; }
+function toggleCam() { if (camRunning) stopCam(false); else startCam(); }
+
+async function startCam() {
+  var btn = document.getElementById('cam-btn');
+  btn.textContent='⏳…'; btn.disabled=true; hidePerm(); setCamSt('Starting…');
+  if (location.protocol==='http:' && location.hostname!=='localhost') {
+    btn.textContent='📷 Start'; btn.disabled=false; setCamSt('HTTPS required.','err');
+    showPerm('Camera needs HTTPS. Use manual entry.'); return;
+  }
+  if (!navigator?.mediaDevices?.getUserMedia) {
+    btn.textContent='📷 Start'; btn.disabled=false; setCamSt('Not supported.','err');
+    showPerm('Camera not supported. Type barcodes manually.'); return;
+  }
+  if (!(await loadLib())) {
+    btn.textContent='📷 Start'; btn.disabled=false; setCamSt('Decoder failed.','err');
+    showPerm('Could not load decoder.'); return;
+  }
+  await stopCam(true);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} }, audio:false });
+  } catch(err) {
+    btn.textContent='📷 Start'; btn.className='cbtn off'; btn.disabled=false;
+    var n = err.name||'';
+    if (n==='NotAllowedError'||n==='PermissionDeniedError') {
+      setCamSt('Permission denied.','err');
+      showPerm('Camera denied. Tap 🔒 in address bar → Camera → Allow, then retry.');
+    } else if (n==='NotFoundError') {
+      setCamSt('No camera.','err'); showPerm('No camera found. Type barcodes manually.');
+    } else if (n==='NotReadableError') {
+      setCamSt('Camera busy.','err'); showPerm('Camera in use by another app. Close it and retry.');
+    } else {
+      setCamSt('Error: '+n,'err'); showPerm('Camera error ('+n+'). Retry or type manually.');
+    }
+    return;
+  }
+  try {
+    var readerEl = document.getElementById('reader');
+    readerEl.innerHTML = '';
+    var video = document.createElement('video');
+    video.srcObject = stream; video.setAttribute('playsinline',''); video.muted=true; video.autoplay=true;
+    video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;';
+    readerEl.appendChild(video);
+    await new Promise(function(res,rej) {
+      var tid = setTimeout(function(){rej(new Error('timeout'));},8000);
+      video.onloadedmetadata = function() { clearTimeout(tid); video.play().then(res).catch(rej); };
+    });
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+    var scanning=true, loopId=null;
+    async function decodeFrame() {
+      if (!scanning||video.readyState<2||video.videoWidth===0) return;
+      canvas.width=video.videoWidth; canvas.height=video.videoHeight; ctx.drawImage(video,0,0);
+      if (barcodeDetector) {
+        try { var r=await barcodeDetector.detect(canvas); if(r&&r.length) onScan(r[0].rawValue); } catch(e){}
+      } else if (zxingReader) {
+        try {
+          var id=ctx.getImageData(0,0,canvas.width,canvas.height);
+          var lum=new ZXing.RGBLuminanceSource(id.data,canvas.width,canvas.height);
+          var bmp=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+          var res=zxingReader.decode(bmp); if(res) onScan(res.getText());
+        } catch(e){}
+      }
+    }
+    function loop() { if(!scanning)return; decodeFrame().catch(function(){}); loopId=setTimeout(loop,barcodeDetector?80:150); }
+    h5 = { stop:function(){ scanning=false; if(loopId){clearTimeout(loopId);loopId=null;} video.pause(); video.srcObject=null; readerEl.innerHTML=''; } };
+    loop(); camRunning=true;
+    btn.textContent='⏹ Stop'; btn.className='cbtn on'; btn.disabled=false;
+    setCamSt('✓ Hold barcode in the green box','ok');
+    document.getElementById('scan-sub').textContent='Camera scanning…';
+  } catch(err) {
+    stopCam(true); btn.textContent='📷 Start'; btn.className='cbtn off'; btn.disabled=false;
+    setCamSt('Failed.','err'); showPerm('Scanner error: '+(err.message||err));
+  }
+}
+
+function stopCam(silent) {
+  if (h5&&typeof h5.stop==='function') { try{h5.stop();}catch(e){} } h5=null;
+  if (stream) { stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
+  camRunning=false;
+  if (!silent) {
+    var btn=document.getElementById('cam-btn');
+    btn.textContent='📷 Start'; btn.className='cbtn off'; btn.disabled=false;
+    setCamSt('Camera stopped');
+    document.getElementById('scan-sub').textContent='Ready to scan';
+  }
+}
+
+function onScan(code) {
+  var now=Date.now();
+  if (code===lastCode&&now-lastCodeT<2500) return;
+  lastCode=code; lastCodeT=now;
+  if (navigator.vibrate) navigator.vibrate([55]);
+  setCamSt('✓ '+code,'ok');
+  handleBarcode(code);
+}
+function manualLookup() { var v=document.getElementById('bc-in').value.trim(); if(!v)return; handleBarcode(v); document.getElementById('bc-in').value=''; }
+function handleBarcode(code) {
+  var p=prods.find(function(p){return p.barcode===code||p.sku.toUpperCase()===code.toUpperCase();});
+  if(p) renderPCard(p); else renderNotFound(code);
+}
+
+// ═══════════════════════════════════════════════════════
+// SCAN RESULT
+// ═══════════════════════════════════════════════════════
+function chBox(label,v,cls) {
+  var low=v===0;
+  return '<div class="chb '+cls+(low?' low':'')+'"><div class="chlbl">'+label+'</div><div class="chv">'+v+'</div><div class="chu">'+(low?'⚠ Empty':'')+'</div></div>';
+}
+function renderPCard(p) {
+  document.getElementById('scan-res').innerHTML=
+    '<div class="pcard"><h2>'+esc(p.name)+'</h2><div class="meta">SKU: '+esc(p.sku)+' · '+esc(p.barcode)+'</div>'+
+    '<div class="sec-lbl">Channel Stock</div>'+
+    '<div class="ch-grid">'+chBox('📦 Amazon',p.amazon,'amazon')+chBox('⚡ Blinkit',p.blinkit,'blinkit')+'</div>'+
+    '<div class="sec-lbl">RTD Stock</div>'+
+    '<div class="ch-grid" style="margin-bottom:14px">'+chBox('📦 RTD Amazon',p.rtd_amazon||0,'amazon')+chBox('⚡ RTD Blinkit',p.rtd_blinkit||0,'blinkit')+'</div>'+
+    '<div class="aform">'+
+    '<label>Channel</label>'+
+    '<select id="ac-ch"><option value="amazon">📦 Amazon</option><option value="blinkit">⚡ Blinkit</option><option value="rtd_amazon">📦 RTD Amazon</option><option value="rtd_blinkit">⚡ RTD Blinkit</option></select>'+
+    '<label>Quantity</label>'+
+    '<div class="qrow"><button class="qbtn" onclick="adjQ(-1)">−</button><input type="number" id="ac-qty" value="1" min="1"><button class="qbtn" onclick="adjQ(1)">+</button></div>'+
+    '<label>Reason</label>'+
+    '<select id="ac-rsn"><option>Purchase / delivery</option><option>Sale</option><option>Return</option><option>Adjustment</option><option>Damaged / expired</option><option>Transfer</option></select>'+
+    '<div class="abtns" style="margin-top:6px">'+
+    '<button class="btn suc" onclick="doTxn(\''+p._id+'\',\'IN\')">＋ Stock IN</button>'+
+    '<button class="btn dan" onclick="doTxn(\''+p._id+'\',\'OUT\')">－ Stock OUT</button>'+
+    '</div></div></div>';
+}
+function renderNotFound(code) {
+  document.getElementById('scan-res').innerHTML=
+    '<div class="pcard"><h2 style="color:var(--red)">Product not found</h2>'+
+    '<div class="meta" style="margin-bottom:12px">Barcode: <strong>'+esc(code)+'</strong></div>'+
+    '<button class="btn pri full" onclick="openAddModal(\''+esc(code)+'\')">＋ Add as New Product</button></div>';
+}
+function adjQ(d){var el=document.getElementById('ac-qty');if(el)el.value=Math.max(1,(parseInt(el.value)||1)+d);}
+
+// ── TRANSACTION (Firestore write) ───────────────────────
+async function doTxn(fbid, type) {
+  if (!db) { toast('⚠ Not connected to Firebase'); return; }
+  var p = prods.find(function(x){return x._id===fbid;});
+  if (!p) return;
+  var qty = Math.max(1, parseInt(document.getElementById('ac-qty').value)||1);
+  var ch  = document.getElementById('ac-ch').value;
+  var rsn = document.getElementById('ac-rsn').value;
+  var cur = p[ch] || 0;
+  if (type==='OUT' && qty>cur) { toast('⚠ Only '+cur+' '+p.unit+' in '+ch); return; }
+
+  var chLabel = ch==='amazon'?'Amazon':ch==='blinkit'?'Blinkit':ch==='rtd_amazon'?'RTD Amazon':'RTD Blinkit';
+  var ok = await confirm2(
+    type==='IN' ? 'Confirm Stock IN' : 'Confirm Stock OUT',
+    (type==='IN'?'Add ':'Remove ')+qty+' '+p.unit+' '+(type==='IN'?'to':'from')+' '+p.name+' ('+chLabel+')?',
+    type==='IN' ? 'suc' : 'dan'
+  );
+  if (!ok) return;
+
+  var newVal = cur + (type==='IN' ? qty : -qty);
+  p[ch] = newVal;
+  renderPCard(p);
+  toast((type==='IN'?'＋':'－')+' '+qty+' '+p.unit+' · '+chLabel);
+
+  var batch = db.batch();
+  var upd = {}; upd[ch] = firebase.firestore.FieldValue.increment(type==='IN' ? qty : -qty);
+  batch.update(db.collection('products').doc(fbid), upd);
+  var txnRef = db.collection('transactions').doc();
+  batch.set(txnRef, {
+    pid: fbid, pname: p.name, barcode: p.barcode, sku: p.sku, unit: p.unit,
+    ch: ch, type: type, qty: qty, rsn: rsn, bal: newVal,
+    rawTime: firebase.firestore.FieldValue.serverTimestamp(),
+    t: fmtT(new Date())
+  });
+  batch.commit().catch(function(e) { toast('⚠ Sync error: '+e.message); });
+}
+
+// ═══════════════════════════════════════════════════════
+// INVENTORY
+// ═══════════════════════════════════════════════════════
+function isLow(p){return p.amazon===0||p.blinkit===0||(p.rtd_amazon||0)===0||(p.rtd_blinkit||0)===0;}
+function renderInv() {
+  var q=(document.getElementById('inv-q').value||'').toLowerCase();
+  var f=document.getElementById('inv-f').value;
+  var ch=document.getElementById('inv-ch').value;
+  var rows=prods.filter(function(p){
+    var m=p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||p.barcode.includes(q);
+    var chLow=ch==='all'?isLow(p):(p[ch]||0)===0;
+    return m&&(f==='all'||chLow);
+  });
+  document.getElementById('inv-sub').textContent=prods.length+' SKUs · '+prods.filter(isLow).length+' low';
+  var el=document.getElementById('inv-list');
+  if(!rows.length){el.innerHTML='<div class="empty">No products found</div>';return;}
+  el.innerHTML=rows.map(function(p){
+    return '<div class="iitem">'+
+      '<div class="iitem-top"><div><div class="iname">'+esc(p.name)+'</div><div class="imeta">'+esc(p.sku)+' · '+esc(p.barcode)+'</div></div>'+
+      '<span class="badge '+(isLow(p)?'low':'ok')+'">'+(isLow(p)?'Low':'OK')+'</span></div>'+
+      '<div class="chips">'+
+      '<span class="chip amazon'+(p.amazon===0?' low':'')+'">📦 '+p.amazon+'</span>'+
+      '<span class="chip blinkit'+(p.blinkit===0?' low':'')+'">⚡ '+p.blinkit+'</span>'+
+      '<span class="chip amazon'+((p.rtd_amazon||0)===0?' low':'')+'" style="opacity:.75">📦 RTD '+(p.rtd_amazon||0)+'</span>'+
+      '<span class="chip blinkit'+((p.rtd_blinkit||0)===0?' low':'')+'" style="opacity:.75">⚡ RTD '+(p.rtd_blinkit||0)+'</span>'+
+      '</div>'+
+      '<div class="iacts">'+
+      '<button class="btn sm suc" onclick="goScan(\''+p._id+'\')">Update</button>'+
+      '<button class="btn sm inf" onclick="openEditModal(\''+p._id+'\')">Edit</button>'+
+      '<button class="btn sm dan" onclick="delProd(\''+p._id+'\')">Delete</button>'+
+      '</div></div>';
+  }).join('');
+}
+function goScan(fbid){var p=prods.find(function(x){return x._id===fbid;});if(!p)return;goTo('scan',document.querySelector('.nbtn'));renderPCard(p);}
+
+// ═══════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════
+function renderHist() {
+  var q=(document.getElementById('hist-q').value||'').toLowerCase();
+  var t=document.getElementById('hist-t').value;
+  var ch=document.getElementById('hist-ch').value;
+  var rows=txns.filter(function(x){
+    return (x.pname&&x.pname.toLowerCase().includes(q)||x.sku&&x.sku.toLowerCase().includes(q)||x.barcode&&x.barcode.includes(q))
+      &&(t==='all'||x.type===t)&&(ch==='all'||x.ch===ch);
+  });
+  document.getElementById('hist-sub').textContent=txns.length+' transactions';
+  var el=document.getElementById('hist-list');
+  if(!rows.length){el.innerHTML='<div class="empty">No transactions yet</div>';return;}
+  el.innerHTML=rows.map(function(x){
+    var lbl=x.ch==='amazon'?'Amazon':x.ch==='blinkit'?'Blinkit':x.ch==='rtd_amazon'?'RTD Amazon':'RTD Blinkit';
+    return '<div class="hitem"><div class="htop"><div class="hname">'+esc(x.pname||'')+'</div>'+
+      '<div class="hqty '+x.type.toLowerCase()+'">'+(x.type==='IN'?'＋':'－')+x.qty+' '+(x.unit||'')+'</div></div>'+
+      '<div class="hmeta"><span>'+esc(x.t||'')+'</span><span class="cpill '+x.ch+'">'+lbl+'</span>'+
+      '<span>'+esc(x.rsn||'')+'</span><span>Bal: '+x.bal+'</span></div></div>';
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// CHANNELS — product-wise single channel view
+// ═══════════════════════════════════════════════════════
+var activeCh = 'amazon';
+function setChTab(ch, el) {
+  activeCh = ch;
+  document.querySelectorAll('.ch-tab').forEach(function(b) {
+    var isAm = ch==='amazon';
+    b.style.background = 'var(--white)'; b.style.color = 'var(--muted)';
+    b.style.borderColor = 'var(--border)';
+  });
+  el.style.background = ch==='amazon'?'var(--orange-bg)':'var(--green-bg)';
+  el.style.color = ch==='amazon'?'var(--orange)':'var(--green)';
+  el.style.borderColor = ch==='amazon'?'var(--orange-b)':'var(--green-b)';
+  renderChTable();
+}
+function renderChannels() {
+  document.getElementById('ch-skus').textContent = prods.length;
+  document.getElementById('ch-low').textContent = prods.filter(function(p){return p.amazon===0||p.blinkit===0;}).length;
+  ['amazon','blinkit'].forEach(function(ch) {
+    var tot = prods.reduce(function(a,p){return a+(p[ch]||0);},0);
+    var low = prods.filter(function(p){return(p[ch]||0)===0;}).length;
+    document.getElementById('chs-'+ch).textContent = tot.toLocaleString('en-IN');
+    var sub = document.getElementById('chs-'+ch+'-sub');
+    sub.textContent = low>0?(low+' out of stock'):'All stocked';
+    sub.style.color = low>0?'var(--red)':'var(--green)';
+  });
+  renderChTable();
+}
+function renderChTable() {
+  var q = (document.getElementById('ch-q').value||'').toLowerCase();
+  var rows = prods.filter(function(p) {
+    return p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||p.barcode.includes(q);
+  }).sort(function(a,b){ return (a[activeCh]||0)-(b[activeCh]||0); }); // low stock first
+  var el = document.getElementById('ch-prod-list');
+  if (!rows.length) { el.innerHTML='<div class="empty">No products found</div>'; return; }
+  var isAm = activeCh==='amazon';
+  el.innerHTML = rows.map(function(p) {
+    var v = p[activeCh]||0, low = v===0;
+    return '<div class="iitem">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center">'+
+        '<div><div class="iname">'+esc(p.name)+'</div><div class="imeta">'+esc(p.sku)+' · '+esc(p.barcode)+'</div></div>'+
+        '<div style="text-align:right">'+
+          '<div style="font-size:26px;font-weight:800;color:'+(low?'var(--red)':'var(--text)')+'">'+v+'</div>'+
+          '<div style="font-size:10px;color:var(--muted)">'+p.unit+'</div>'+
+        '</div>'+
+      '</div>'+
+      (low?'<div style="font-size:11px;color:var(--red);margin-top:4px;font-weight:600">⚠ Out of stock</div>':'')+
+      '<div style="margin-top:8px;display:flex;gap:6px">'+
+        '<button class="btn sm suc" onclick="goScan(\''+p._id+'\')">Update</button>'+
+        '<button class="btn sm inf" onclick="openEditModal(\''+p._id+'\')">Edit</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// RTD — product-wise single channel view
+// ═══════════════════════════════════════════════════════
+var activeRtd = 'rtd_amazon';
+function setRtdTab(ch, el) {
+  activeRtd = ch;
+  document.querySelectorAll('.rtd-tab').forEach(function(b) {
+    b.style.background='var(--white)'; b.style.color='var(--muted)'; b.style.borderColor='var(--border)';
+  });
+  el.style.background = ch==='rtd_amazon'?'var(--orange-bg)':'var(--green-bg)';
+  el.style.color = ch==='rtd_amazon'?'var(--orange)':'var(--green)';
+  el.style.borderColor = ch==='rtd_amazon'?'var(--orange-b)':'var(--green-b)';
+  renderRTDTable();
+}
+function renderRTD() {
+  var lows = prods.filter(function(p){return(p.rtd_amazon||0)===0||(p.rtd_blinkit||0)===0;});
+  document.getElementById('rtd-skus').textContent = prods.length;
+  document.getElementById('rtd-low').textContent = lows.length;
+  ['amazon','blinkit'].forEach(function(ch) {
+    var key = 'rtd_'+ch;
+    var tot = prods.reduce(function(a,p){return a+(p[key]||0);},0);
+    var low = prods.filter(function(p){return(p[key]||0)===0;}).length;
+    document.getElementById('rtds-'+ch).textContent = tot.toLocaleString('en-IN');
+    var sub = document.getElementById('rtds-'+ch+'-sub');
+    sub.textContent = low>0?(low+' out of stock'):'All stocked';
+    sub.style.color = low>0?'var(--red)':'var(--green)';
+  });
+  renderRTDTable();
+}
+function renderRTDTable() {
+  var q = (document.getElementById('rtd-q').value||'').toLowerCase();
+  var rows = prods.filter(function(p){
+    return p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||p.barcode.includes(q);
+  }).sort(function(a,b){ return (a[activeRtd]||0)-(b[activeRtd]||0); }); // low stock first
+  var el = document.getElementById('rtd-list');
+  if (!rows.length) { el.innerHTML='<div class="empty">No products found</div>'; return; }
+  var label = activeRtd==='rtd_amazon'?'RTD Amazon':'RTD Blinkit';
+  el.innerHTML = rows.map(function(p) {
+    var v = p[activeRtd]||0, low = v===0;
+    return '<div class="iitem">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center">'+
+        '<div><div class="iname">'+esc(p.name)+'</div><div class="imeta">'+esc(p.sku)+' · '+esc(p.barcode)+'</div></div>'+
+        '<div style="text-align:right">'+
+          '<div style="font-size:26px;font-weight:800;color:'+(low?'var(--red)':'var(--text)')+'">'+v+'</div>'+
+          '<div style="font-size:10px;color:var(--muted)">'+p.unit+'</div>'+
+        '</div>'+
+      '</div>'+
+      (low?'<div style="font-size:11px;color:var(--red);margin-top:4px;font-weight:600">⚠ Out of stock</div>':'')+
+      '<div style="margin-top:8px;display:flex;gap:6px">'+
+        '<button class="btn sm suc" onclick="goScanRTD(\''+p._id+'\')">Update RTD</button>'+
+        '<button class="btn sm inf" onclick="openEditModal(\''+p._id+'\')">Edit</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+function goScanRTD(fbid){var p=prods.find(function(x){return x._id===fbid;});if(!p)return;goTo('scan',document.querySelector('.nbtn'));renderPCard(p);setTimeout(function(){var s=document.getElementById('ac-ch');if(s)s.value='rtd_amazon';},100);}
+
+// ═══════════════════════════════════════════════════════
+// ADD / EDIT / DELETE  (all via Firestore)
+// ═══════════════════════════════════════════════════════
+function openAddModal(barcode) {
+  barcode=barcode||''; editId=null;
+  document.getElementById('am-title').textContent='Add New Product';
+  document.getElementById('am-save').textContent='Add Product';
+  document.getElementById('f-name').value=''; document.getElementById('f-bc').value=barcode;
+  document.getElementById('f-sku').value=''; document.getElementById('f-unit').value='pcs';
+  ['f-am','f-bl','f-ram','f-rbl'].forEach(function(id){document.getElementById(id).value=0;});
+  document.getElementById('add-modal').classList.add('open');
+  setTimeout(function(){document.getElementById('f-name').focus();},300);
+}
+function openEditModal(fbid) {
+  var p=prods.find(function(x){return x._id===fbid;}); if(!p)return;
+  editId=fbid;
+  document.getElementById('am-title').textContent='Edit Product';
+  document.getElementById('am-save').textContent='Save Changes';
+  document.getElementById('f-name').value=p.name; document.getElementById('f-bc').value=p.barcode;
+  document.getElementById('f-sku').value=p.sku; document.getElementById('f-unit').value=p.unit||'pcs';
+  document.getElementById('f-am').value=p.amazon||0; document.getElementById('f-bl').value=p.blinkit||0;
+  document.getElementById('f-ram').value=p.rtd_amazon||0; document.getElementById('f-rbl').value=p.rtd_blinkit||0;
+  document.getElementById('add-modal').classList.add('open');
+}
+async function saveProduct() {
+  if (!db) { toast('⚠ Not connected'); return; }
+  var name=document.getElementById('f-name').value.trim();
+  var bc=document.getElementById('f-bc').value.trim();
+  var sku=document.getElementById('f-sku').value.trim();
+  if (!name||!bc||!sku) { toast('⚠ Name, barcode & SKU required'); return; }
+  if (prods.find(function(p){return p.barcode===bc&&p._id!==editId;})) { toast('⚠ Barcode already exists'); return; }
+  var d = { name:name, barcode:bc, sku:sku, unit:document.getElementById('f-unit').value||'pcs',
+    amazon:parseInt(document.getElementById('f-am').value)||0,
+    blinkit:parseInt(document.getElementById('f-bl').value)||0,
+    rtd_amazon:parseInt(document.getElementById('f-ram').value)||0,
+    rtd_blinkit:parseInt(document.getElementById('f-rbl').value)||0 };
+  closeModal('add-modal');
+  var ok=await confirm2(editId?'Save changes?':'Add product?', editId?'Update "'+name+'"?':'Add "'+name+'" to Firestore?', editId?'pri':'suc');
+  if (!ok) return;
+  if (editId) {
+    db.collection('products').doc(editId).update(d)
+      .then(function(){toast('✓ Updated');})
+      .catch(function(e){toast('⚠ '+e.message);});
+  } else {
+    d.seq = nid++;
+    d.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    db.collection('products').add(d)
+      .then(function(){toast('✓ Product added');})
+      .catch(function(e){toast('⚠ '+e.message);});
+  }
+}
+async function delProd(fbid) {
+  var p=prods.find(function(x){return x._id===fbid;}); if(!p)return;
+  var ok=await confirm2('Delete product?','Remove "'+p.name+'" permanently from Firestore?','dan');
+  if(!ok)return;
+  db.collection('products').doc(fbid).delete()
+    .then(function(){toast('✓ Deleted');})
+    .catch(function(e){toast('⚠ '+e.message);});
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');editId=null;}
+
+// ═══════════════════════════════════════════════════════
+// CONFIRM
+// ═══════════════════════════════════════════════════════
+function confirm2(title,msg,cls){
+  return new Promise(function(r){
+    confCb=r;
+    document.getElementById('conf-title').textContent=title;
+    document.getElementById('conf-msg').textContent=msg;
+    document.getElementById('conf-icon').textContent=cls==='dan'?'🗑️':'💾';
+    document.getElementById('conf-yes').className='btn '+(cls||'dan');
+    document.getElementById('conf-modal').classList.add('open');
+  });
+}
+function confResolve(v){document.getElementById('conf-modal').classList.remove('open');if(confCb){confCb(v);confCb=null;}}
+
+// ═══════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════
+function goTo(name,el){
+  document.querySelectorAll('.scr').forEach(function(s){s.classList.remove('active');});
+  document.querySelectorAll('.nbtn').forEach(function(b){b.classList.remove('active');});
+  document.getElementById('s-'+name).classList.add('active');
+  if(el) el.classList.add('active');
+  if(name==='inv') renderInv();
+  if(name==='hist'){renderHist();updDot();}
+  if(name==='ch') renderChannels();
+  if(name==='rtd') renderRTD();
+  if(name!=='scan'&&camRunning) stopCam(false);
+}
+
+// ═══════════════════════════════════════════════════════
+// IMPORT / EXPORT
+// ═══════════════════════════════════════════════════════
+function toCSV(h,rows){return[h.join(',')].concat(rows.map(function(r){return r.map(function(v){return'"'+(String(v||'').replace(/"/g,'""'))+'"';}).join(',');})).join('\n');}
+function dlCSV(fn,csv){var a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download=fn;a.click();}
+function exportCSV(){dlCSV('inventory_'+fmtDate()+'.csv',toCSV(['name','barcode','sku','amazon_stock','blinkit_stock','rtd_amazon','rtd_blinkit','unit'],prods.map(function(p){return[p.name,p.barcode,p.sku,p.amazon,p.blinkit,p.rtd_amazon||0,p.rtd_blinkit||0,p.unit];})));toast('✓ Exported');}
+function exportHistory(){if(!txns.length){toast('⚠ No transactions');return;}dlCSV('history_'+fmtDate()+'.csv',toCSV(['time','product','sku','barcode','channel','type','qty','reason','balance'],txns.map(function(t){return[t.t,t.pname,t.sku,t.barcode,t.ch,t.type,t.qty,t.rsn,t.bal];})));toast('✓ Exported');}
+function dlTemplate(){dlCSV('template.csv',toCSV(['name','barcode','sku','amazon_stock','blinkit_stock','rtd_amazon','rtd_blinkit','unit'],[['Example Product','1234567890123','EX-001','20','15','10','8','pcs']]));}
+function dzOver(e){e.preventDefault();document.getElementById('dzone').classList.add('over');}
+function dzLeave(){document.getElementById('dzone').classList.remove('over');}
+function dzDrop(e){e.preventDefault();dzLeave();var f=e.dataTransfer.files[0];if(f)handleCSV(f);}
+function showIst(m,c){var el=document.getElementById('imp-st');el.textContent=m;el.className='ist '+c;el.style.display='block';}
+function parseCsvLine(line){var res=[],cur='',inQ=false;for(var i=0;i<line.length;i++){var c=line[i];if(c==='"')inQ=!inQ;else if(c===','&&!inQ){res.push(cur.trim());cur='';}else cur+=c;}res.push(cur.trim());return res;}
+function handleCSV(file){
+  if(!file||!file.name.toLowerCase().endsWith('.csv')){showIst('Upload a .csv file','err');return;}
+  var r=new FileReader();
+  r.onload=function(e){
+    var lines=e.target.result.split('\n').map(function(l){return l.trim();}).filter(Boolean);
+    if(lines.length<2){showIst('CSV has no data rows','err');return;}
+    var hdrs=lines[0].split(',').map(function(h){return h.replace(/"/g,'').trim().toLowerCase();});
+    var miss=['name','barcode','sku'].filter(function(x){return!hdrs.includes(x);});
+    if(miss.length){showIst('Missing: '+miss.join(', '),'err');return;}
+    impRows=[];var errs=[];
+    for(var i=1;i<lines.length;i++){
+      var vals=parseCsvLine(lines[i]);var row={};
+      hdrs.forEach(function(h,idx){row[h]=vals[idx]||'';});
+      if(!row.name||!row.barcode||!row.sku){errs.push('Row '+i+' skipped.');continue;}
+      impRows.push({name:row.name,barcode:row.barcode,sku:row.sku,
+        amazon:parseInt(row.amazon_stock)||0,blinkit:parseInt(row.blinkit_stock)||0,
+        rtd_amazon:parseInt(row.rtd_amazon)||0,rtd_blinkit:parseInt(row.rtd_blinkit)||0,unit:row.unit||'pcs'});
+    }
+    if(!impRows.length){showIst('No valid rows','err');return;}
+    showIst(impRows.length+' rows ready'+(errs.length?' ('+errs.length+' skipped)':''),errs.length?'err':'ok');
+    document.getElementById('imp-cnt').textContent=impRows.length;
+    document.getElementById('imp-table').innerHTML='<table><thead><tr><th>Name</th><th>Barcode</th><th>SKU</th><th>AM</th><th>BL</th><th>RTD AM</th><th>RTD BL</th></tr></thead><tbody>'+
+      impRows.slice(0,8).map(function(r){return'<tr><td>'+r.name+'</td><td>'+r.barcode+'</td><td>'+r.sku+'</td><td>'+r.amazon+'</td><td>'+r.blinkit+'</td><td>'+r.rtd_amazon+'</td><td>'+r.rtd_blinkit+'</td></tr>';}).join('')+
+      (impRows.length>8?'<tr><td colspan="7" style="text-align:center;color:var(--muted2)">…+' +(impRows.length-8)+' more</td></tr>':'')+
+      '</tbody></table>';
+    document.getElementById('imp-prev').style.display='block';
+  };
+  r.readAsText(file);
+}
+async function commitImport(){
+  if(!db){toast('⚠ Not connected');return;}
+  var ok=await confirm2('Confirm import?','Write '+impRows.length+' products to Firestore?','pri');
+  if(!ok)return;
+  // Firestore batch limit = 500 writes, chunk if needed
+  var chunks=[];
+  for(var i=0;i<impRows.length;i+=400) chunks.push(impRows.slice(i,i+400));
+  var added=0,updated=0;
+  for(var ci=0;ci<chunks.length;ci++){
+    var batch=db.batch();
+    chunks[ci].forEach(function(r){
+      var ex=prods.find(function(p){return p.barcode===r.barcode;});
+      if(ex){batch.update(db.collection('products').doc(ex._id),r);updated++;}
+      else{r.seq=nid++;r.createdAt=firebase.firestore.FieldValue.serverTimestamp();batch.set(db.collection('products').doc(),r);added++;}
+    });
+    await batch.commit().catch(function(e){toast('⚠ Batch error: '+e.message);});
+  }
+  toast('✓ '+added+' added, '+updated+' updated');
+  clearImport();
+}
+function clearImport(){impRows=[];document.getElementById('imp-prev').style.display='none';document.getElementById('imp-st').style.display='none';document.getElementById('csv-file').value='';}
+
+// ═══════════════════════════════════════════════════════
+// DOWNLOAD SELF
+// ═══════════════════════════════════════════════════════
+function downloadApp(){
+  var html='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='StoreIQ.html';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},2000);
+  toast('✓ Download started');
+}
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function fmtT(d){return d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
+function fmtDate(){return new Date().toISOString().slice(0,10);}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function updDot(){var today=new Date().toDateString();var cnt=txns.filter(function(t){return new Date(t.rawTime).toDateString()===today;}).length;document.getElementById('hist-dot').className='dot'+(cnt>0?' show':'');}
+var toastTimer;
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show');},2800);}
+document.getElementById('add-modal').addEventListener('click',function(e){if(e.target===this)closeModal('add-modal');});
+</script>
+</body>
+</html>
